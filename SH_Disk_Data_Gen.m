@@ -20,6 +20,8 @@ function swift_hohenberg_solver_fixed_disk_adaptive_bessel_capped()
 % The residual uses R(U)=P F(PU)+(I-P)U, so residual, Jacobian, and
 % preconditioner use the same modal projector.
 
+% Testing GitHub synchronization
+
 clc; clear; close all;
 
 % =========================================================================
