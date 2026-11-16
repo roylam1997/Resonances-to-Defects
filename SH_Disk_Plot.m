@@ -1,13 +1,9 @@
-%% plot_SH_continuation_story.m
-% Plot a saved Swift--Hohenberg continuation branch together with a compact,
-% ordered set of representative snapshots.
+%% Plot Swift-Hohenberg continuation branch and a set of representative snapshots.
 %
 % Options for plotting:
 %   'concave' : first point + direction switch + every mu1-fold +
 %               midpoint between consecutive folds + final point.
 %   'manual'  : use the indices listed in manual_indices, plus the switch.
-%
-% Edit only the USER SETTINGS block for normal use.
 
 clear; close all; clc;
 
