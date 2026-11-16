@@ -1,6 +1,6 @@
 function swift_hohenberg_solver_fixed_disk_adaptive_bessel_capped()
 %% Swift-Hohenberg on a disk: fixed-domain pseudo-arclength continuation
-% Solves the steady Swift-Hohenberg equation on a disk with BCs u = Delta u = 0.
+% Solves the steady-state Swift-Hohenberg equation on a disk with BCs u = Delta u = 0.
 % Angular dependence is Fourier spectral; each Fourier mode uses a regular 
 % Fourier-Bessel radial subspace on a fixed sigma-grid.
 %
@@ -11,7 +11,7 @@ function swift_hohenberg_solver_fixed_disk_adaptive_bessel_capped()
 %   4. Correct the seed by bordered Newton-GMRES.
 %   5. Compute a branch tangent and continue by pseudo-arclength.
 %   6. Adapt radial ranks if the physical residual leaks from the resolved space.
-%   7. Plot the branch and representative solutions.
+%   7. Save the generated data.
 %
 % U is Nphi x (Nr+1): column 1 is the outer boundary, column Nr+1 is the
 % center, and int_s=2:Nr are PDE unknowns. Center values are reconstructed
@@ -19,8 +19,6 @@ function swift_hohenberg_solver_fixed_disk_adaptive_bessel_capped()
 %
 % The residual uses R(U)=P F(PU)+(I-P)U, so residual, Jacobian, and
 % preconditioner use the same modal projector.
-
-% Testing GitHub synchronization
 
 clc; clear; close all;
 
@@ -53,32 +51,41 @@ scale             = 1;
 % If save_data = true, generated data will be saved
 save_data = false;
 
-% Secant continuation parameters. NOTE: these numeric values will need
-% re-tuning if l1,l2,k1,k2 are changed.
-faceting = false;
-turn_to_d1_positive = 1;
+% Secant continuation parameters.
+% NOTE: these numeric values will need re-tuning if l1,l2,k1,k2 are changed.
+
+turn_to_d1_positive = 1; 
+% turn_to_d1_positive = 1 means turn in the positive outer radius direction,
+% turn_to_d1_positive = -1 means turn in the negative outer radius direction
+% the turn in the parameter space happens immediately after switch_after_accepted # of 
+% accepted steps in the initial parameter direction, and the new direction 
+% depends on turn_to_d1_only (pure mu1 direction) and turn_to_d2_only (pure mu2 direction)
 d1 = 1.0;
-c_start = 1e-3;
-c_step = 4.0e-2;
-ramp_mult = 1.5;
-recover_mult = 0.95;
-step_penalty = 1/2;
-arc_stop_thres = 5e-5;
+c_start = 1e-3; % In LS, (mu1, mu2) = (mu1_star, mu2_star) + c_start * (d1, d2)
+c_step = 4.0e-2; % Stepsize in continuation
+ramp_mult = 1.5; % Slight relaxation of Newton tolerance if needed
+recover_mult = 0.95; % Slight tightening of Newton tolerance if applicable, e.g. after Newton tolerance has previously been relaxed
+% In all the following runs, the ramp_mult and recover_mult variables are actually
+% never invoked; they are just safeguards to prevent Newton tolerance from
+% being too strict
+step_penalty = 1/2; % if Newton fails, halve the continuation stepsize
+arc_stop_thres = 5e-5; % minimum threshold for stepsize for continuation before stopping
 new_d2 = 0.0;  % target d2 after the optional direction switch
-angular_tail_stop = 1e-7;
-max_newton   = 80;
-phys_tol = 1;
-radial_rank_max = 72;
+angular_tail_stop = 1e-7; % maximum threshold for angular tail
+max_newton   = 80; % maximum number of Newton iterations at each step of continuation
+phys_tol = 1; % prevent omega from blowing up (never actually used)
+radial_rank_max = 72; % maximum number of basis elements in each Fourier-Bessel subspace
+faceting = false; % if true, the file runs the faceting example with l1 = 3, l2 = 0, k1 = 1, k2 = 2
 if l1 == 3 && l2 == 0 && k1 == 1 && k2 == 2 && faceting == true
     % Faceting: triangle effect
     turn_to_d1_only = false;
     turn_to_d2_only = true;
     d2 = 10.0;
-    delta1_final = 20.0;
+    delta1_final = 20.0; % the continuation stops after reaching mu1_star + delta1_final (if it gets there)
     newton_tol_base = 1.5e-8;
     newton_tol      = newton_tol_base;
-    max_newton_tol = 1.0e-7;
-    max_step = 4000;
+    max_newton_tol = 1.0e-7; % maximum Newton tolerance threshold (never actually invoked)
+    max_step = 4000; % maximum number of steps for continuation
     gmres_tol    = 5.0e-9;
     switch_after_accepted = 100;
     Nr   = 160;
@@ -688,7 +695,7 @@ while gamma < gamma_star + delta1_final && step_count < max_step
             quad_weights_new = make_quad_weights(gamma_new,R_in,sigma_nodes,int_s,Nphi);
             mode1_new = critical_fourier_mode_norm(U_new,l1,int_s,quad_weights_new);
             mode2_new = critical_fourier_mode_norm(U_new,l2,int_s,quad_weights_new);
-            % Do NOT impose a fixed floor relative to the initial mixed state:
+            % Do not impose a fixed floor relative to the initial mixed state:
             % only reject an abrupt one-step collapse.
             bad_mode1 = mode1_new < mixed_step_floor*mode1_prev;
             bad_mode2 = mode2_new < mixed_step_floor*mode2_prev;
@@ -855,6 +862,9 @@ if isfinite(last_phys_inf)
     fprintf(['Final accuracy: ||Fphys||inf=%.2e  radial-leak=%.2e  ', ...
              'angular-tail=%.2e\n'],last_phys_inf,last_leak_inf,last_ang_tail);
 end
+%% =========================================================================
+% 9. Save Generated Data
+% =========================================================================
 
 if save_data
     save('generated_data.mat','-v7.3');
@@ -867,7 +877,7 @@ end  % main
 %  SIZE OF ONE CRITICAL FOURIER COMPONENT
 % =========================================================================
 function val = critical_fourier_mode_norm(U,m,int_s,quad_weights)
-% Purpose: Measure the size of one angular Fourier component in physical space, 
+% Measure the size of one angular Fourier component in physical space, 
 % using the area weights rather than the raw magnitude of an FFT coefficient.
 % Returns the weighted L2 size of Fourier component +m/-m.
 
@@ -896,7 +906,7 @@ end
 % =========================================================================
 function [Lu,Us,Uss,Up,Upp] = laplacian_action( ...
     U,gamma,R_in,D1s,D2s,sigma_nodes,Nphi)
-% Purpose: Apply the physical disk Laplacian through Fourier--Bessel modal 
+% Apply the physical disk Laplacian through Fourier--Bessel modal 
 % matrices and compute angular derivatives mode-by-mode.
 
 % The center (column Nr+1) is not a PDE unknown; regularity at r=0 is
@@ -950,7 +960,7 @@ end
 % =========================================================================
 function [R,Up,Fphys,Fproj,Ureg] = residual_fixed( ...
     U,mu2,omega,gamma,R_in,c_param,D1s,D2s,sigma_nodes,Nphi)
-% Purpose: Evaluate the actual nonlinear algebraic equation being solved, 
+% Evaluate the actual nonlinear algebraic equation being solved, 
 % together with the unprojected physical equation needed for diagnostics.
 
 % Solve R(U)=P F(PU)+(I-P)U. This keeps the PDE and complement constraint
@@ -990,8 +1000,8 @@ end
 % =========================================================================
 function JdU = jacobian_action( ...
     dU,U,mu2,omega,gamma,R_in,c_param,D1s,D2s,sigma_nodes,Nphi)
-% Purpose: Compute the directional derivative of residual_fixed with 
-% respect to the state U, without assembling an n times n Jacobian.
+% Compute the directional derivative of residual_fixed with respect to the 
+% state U, without assembling an n times n Jacobian.
 
 k_all = wavenums(Nphi);
 
@@ -1641,11 +1651,7 @@ for iter = 1:max_newton
 
     % INEXACT-NEWTON CAP ACCEPTANCE.  If the full augmented residual is
     % already below the declared hard accuracy cap, the predictor /
-    % current Newton iterate is already accurate enough.  Do this BEFORE
-    % GMRES, even on iter 1.  Otherwise a tiny right-hand side near 1e-8
-    % forces an unnecessarily severe relative Krylov solve and can create a
-    % false step-collapse loop.
-
+    % current Newton iterate is already accurate enough.
     dFdg = get_dFdg( ...
         U,mu2,omega,gamma,R_in,c_param,...
         D1s,D2s,sigma_nodes,Nphi,int_s);
@@ -1723,7 +1729,7 @@ for iter = 1:max_newton
         lin_ok = isfinite(lin_abs) && lin_abs <= lin_allowed;
     end
 
-    % If a freshly rebuilt block preconditioner is STILL unusable, the likely
+    % If a freshly rebuilt block preconditioner is still unusable, the likely
     % culprit is the angular coupling in -3U^2 that the block approximation
     % omits.  Invoke one first-order Neumann correction only in this difficult
     % region.  Easy continuation steps therefore retain the original cheap
@@ -1843,11 +1849,10 @@ Umean2 = mean(Ureg(:,int_s).^2,1)';
 Q = eye(Nr);
 Q(1,1) = 0;
 
-% Do NOT keep a second persistent modal cache here.
-% disk_modal_laplacian_unscaled() and disk_modal_projector_int() are already
-% rank-aware.  A second cache keyed only by Nr/Nphi becomes stale immediately
-% after adaptive K_m refinement and gives GMRES a preconditioner for the OLD
-% radial space.
+% No second persistent modal cache here: disk_modal_laplacian_unscaled() 
+% and disk_modal_projector_int() are already rank-aware, and a second cache 
+% keyed only by Nr/Nphi becomes stale immediately after adaptive K_m 
+% refinement and gives GMRES a preconditioner for the old radial space.
 max_m = max(abs(k_all));
 factored_for_m = cell(max_m+1,1);
 
@@ -1943,7 +1948,7 @@ function v_out = apply_coupling_corrected_prec(v_in,P0_inv,coupling_field,Nphi,N
 %       (A0+C)^{-1} ~= P0 - P0*C*P0.
 %
 % This adds one extra cheap block solve and one pointwise multiplication.  It
-% does NOT change the Jacobian or nonlinear equations; it only improves the
+% does not change the Jacobian or nonlinear equations; it only improves the
 % right preconditioner used by GMRES.
 
 n_dof = Nphi*Nint_r;
@@ -1997,7 +2002,7 @@ function S = regularize_small_schur(S)
 % The bordered Schur matrix is only 1x1 or 2x2.  At a genuine branch point it
 % can be small, but it should not be numerically singular once the phase and
 % amplitude/arclength conditions are independent.  Add only a roundoff-scale
-% diagonal shift if necessary; this changes the PRECONDITIONER, not the PDE.
+% diagonal shift if necessary; this changes the preconditioner, not the PDE.
 
 if isempty(S)
     return;
